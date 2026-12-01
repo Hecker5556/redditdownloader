@@ -25,19 +25,18 @@ class REDDITDOWNLOADER:
         self.ffmpegPath = ffmpegPath
         self.logger = logging.getLogger(__name__)
         self.headers = {
-            'accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8',
-            'accept-language': 'en-US,en;q=0.9',
+            'accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7',
+            'accept-language': 'pl,en;q=0.9,en-GB;q=0.8,en-US;q=0.7',
+            'dnt': '1',
             'priority': 'u=0, i',
-            'sec-ch-ua': '"Not-A.Brand";v="99", "Google Chrome";v="157", "Chromium";v="157"',
+            'sec-ch-ua': '"Chromium";v="158", "Not.A/Brand";v="24", "Microsoft Edge";v="158"',
             'sec-ch-ua-mobile': '?0',
             'sec-ch-ua-platform': '"Windows"',
             'sec-fetch-dest': 'document',
             'sec-fetch-mode': 'navigate',
-            'sec-fetch-site': 'none',
-            'sec-fetch-user': '?1',
-            'sec-gpc': '1',
+            'sec-fetch-site': 'same-origin',
             'upgrade-insecure-requests': '1',
-            'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36',
+            'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0',
         }
         self.imageHeaders = {
                 'accept': 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
@@ -317,6 +316,7 @@ class REDDITDOWNLOADER:
         r: Response = await self.session.get(link, impersonate="chrome", stream=True, headers=self.headers)
         link = r.url
         self.logger.debug(f"Made a GET request to {link}, status code: {r.status_code}")
+        self.logger.debug(f"{r.cookies}")
         text = await r.atext()
         maxTries = 5
         solution_pattern = r"\)\(\"(.*?)\"\)\);"
@@ -337,6 +337,7 @@ class REDDITDOWNLOADER:
         r: Response = await self.session.get(link, impersonate="chrome", stream=True, params=params, headers=self.headers)
         link = r.url
         self.logger.debug(f"Sent a GET request to {link} with parameters: {params}, status code: {r.status_code}")
+        self.logger.debug(f"{r.cookies}")
         text = await r.atext()
         while ("Reddit - Please wait for verification" in text and maxTries > 0):
             solution = await asyncio.to_thread(re.search, solution_pattern, text)
@@ -355,6 +356,7 @@ class REDDITDOWNLOADER:
             r: Response = await self.session.get(link, impersonate="chrome", stream=True, params=params, headers=self.headers)
             link = r.url
             self.logger.debug(f"Sent a GET request to {link} with parameters: {params}, status code: {r.status_code}")
+            self.logger.debug(f"{r.cookies}")
             text = await r.atext()
             maxTries -= 1
         if (maxTries == 0):
@@ -362,7 +364,7 @@ class REDDITDOWNLOADER:
         postPattern = r"<shreddit-post (?:.*?)?class(?:.*?)subreddit-name=\"(.*?)\">"
         postInfo = await asyncio.to_thread(re.search, postPattern, text)
         if (postInfo is None):
-            redirectPattern = r"method=\"location\.replace\((.*?)\)\"></ac-call>"
+            redirectPattern = r"method=\"location\.replace\((.*?)\)\"(?:[^>]*?)></ac-call>"
             redirectUrl = await asyncio.to_thread(re.search, redirectPattern, text)
             if not redirectUrl:
                 async with aiofiles.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "response.txt"), "w", encoding="utf-8") as f1:

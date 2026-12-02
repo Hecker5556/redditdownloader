@@ -20,7 +20,7 @@ class REDDITDOWNLOADER:
             ffmpegPath (str) [optional, None] - path to ffmpeg binary if not available in directory
         """
         self.session = session
-        self.proxy = proxy
+        self.proxy = proxy.replace("socks5://", "socks5h://") if proxy else None
         self.closeSession = None
         self.ffmpegPath = ffmpegPath
         self.logger = logging.getLogger(__name__)
@@ -371,9 +371,9 @@ class REDDITDOWNLOADER:
                     await f1.write(text)
                 raise Exception("Couldn't get post info from page source")
             redirectUrl = 'https://reddit.com' + unescape(redirectUrl.group(1)).replace('"', '')
+            self.logger.debug(f"Sending a GET request to {redirectUrl}")
             r: Response = await self.session.get(redirectUrl, impersonate="chrome", stream=True, headers=self.headers)
             link = r.url
-            self.logger.debug(f"Sent a GET request to {link} with parameters: {params}, status code: {r.status_code}")
             text = await r.atext()
             postInfo = await asyncio.to_thread(re.search, postPattern, text)
             if (postInfo is None):  
